@@ -1,0 +1,10 @@
+# Ignorar node_modules
+node_modules/
+
+# Ignorar build de Next.js (también genera archivos grandes a veces)
+.next/
+
+# Otros comunes
+.env.local
+.env.development.local
+*.log
