@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { motion, AnimatePresence, useScroll, useTransform } from "framer-motion";
+import { motion, AnimatePresence, useScroll, useTransform, useSpring } from "framer-motion";
 
 export default function Header() {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -21,8 +21,15 @@ export default function Header() {
         }
     });
 
-    const totalFrames = isMobile ? 83 : 88;
-    const currentFrame = useTransform(scrollYProgress, [0, 0.60], [0, totalFrames - 1]);
+    // Cinematic Smoothing: High-speed snap with minimal deceleration tail
+    const smoothProgress = useSpring(scrollYProgress, {
+        stiffness: 180,
+        damping: 70,
+        restDelta: 0.005
+    });
+
+    const totalFrames = 130;
+    const currentFrame = useTransform(smoothProgress, [0, 0.60], [0, totalFrames - 1]);
 
     // Fade in menu at frame 33: opacity 0 before frame 30, opacity 1 at frame 36
     const menuY = useTransform(currentFrame, [30, 35], [100, 0]); // 100px below to 0px

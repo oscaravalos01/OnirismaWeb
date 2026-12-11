@@ -5,8 +5,8 @@ import "./globals.css";
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 
 export const metadata: Metadata = {
-    title: "Onirisma | The Future of Typing",
-    description: "Experience the fog. Feel the keys.",
+    title: "Onirisma Studio | De la imaginación a la creación",
+    description: "Agencia Audiovisual",
 };
 
 export default function RootLayout({

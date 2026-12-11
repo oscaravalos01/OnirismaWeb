@@ -6,7 +6,7 @@ export default function Contact() {
     return (
         <section
             id="contact"
-            className="min-h-[50vh] bg-[radial-gradient(circle_at_top,_var(--tw-gradient-stops))] from-zinc-900 via-black to-black text-white flex flex-col items-center justify-center py-24 px-4"
+            className="min-h-[50vh] bg-[radial-gradient(circle_at_top,_var(--tw-gradient-stops))] from-zinc-900 via-black to-black text-white flex flex-col items-center justify-center py-24 px-4 snap-start"
             style={{ maskImage: "linear-gradient(to bottom, transparent 20%, black 100px)" }}
         >
 

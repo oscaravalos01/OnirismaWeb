@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useScroll, useMotionValueEvent, useTransform, AnimatePresence, motion } from "framer-motion";
+import { useScroll, useMotionValueEvent, useTransform, AnimatePresence, motion, useSpring } from "framer-motion";
 import Gallery from "./Gallery";
 
 export default function OnirismaScroll() {
@@ -19,7 +19,7 @@ export default function OnirismaScroll() {
         return () => window.removeEventListener("resize", checkMobile);
     }, []);
 
-    const totalFrames = isMobile ? 83 : 88;
+    const totalFrames = 130;
     const folderPath = isMobile ? "sequence-mobile" : "sequence-desktop";
 
     // Scroll Progress: 0 to 1
@@ -28,17 +28,26 @@ export default function OnirismaScroll() {
         offset: ["start start", "end end"],
     });
 
-    // Map progress (0-1) to frame index (0 to totalFrames - 1)
-    // We adjust the mapping to account for the total container height
-    // After frame 82, the user continues to scroll into the Gallery
-    const frameIndex = useTransform(scrollYProgress, [0, 0.86], [0, totalFrames - 1]);
+    // Map progress (0-1) over 600vh to frames
+    // We want snapshots at each 100vh (0.2 increments)
+    // Cinematic Smoothing: High-speed snap with minimal deceleration tail
+    const smoothProgress = useSpring(scrollYProgress, {
+        stiffness: 150,
+        damping: 30,
+        restDelta: 0.00001
+    });
 
-    // Gallery Opacity: Fades in just before it hits the top
-    const galleryOpacity = useTransform(scrollYProgress, [0.8, 1], [0, 1]);
+    const frameIndex = useTransform(
+        smoothProgress,
+        [0, 0.2, 0.4, 0.6, 0.8, 1],
+        [0, 46, 75, 98, 120, totalFrames - 1]
+    );
+
+    // Gallery Opacity: Fades in as we move into the last page (500vh -> 600vh)
+    const galleryOpacity = useTransform(smoothProgress, [0.2, 1], [0, 1]);
 
     // Preload Images
     useEffect(() => {
-        // Reset state when sequence changes
         setImages([]);
         setLoadedCount(0);
 
@@ -63,7 +72,7 @@ export default function OnirismaScroll() {
             loadedImages.push(img);
         }
         setImages(loadedImages);
-    }, [isMobile]); // Re-load when switching between mobile/desktop
+    }, [isMobile]);
 
 
     // Draw to Canvas
@@ -72,16 +81,13 @@ export default function OnirismaScroll() {
         const ctx = canvas?.getContext("2d");
         if (!canvas || !ctx || images.length === 0) return;
 
-        // Clamp index
         const safeIndex = Math.max(0, Math.min(totalFrames - 1, Math.round(index)));
         const img = images[safeIndex];
 
-        // FIX: Check naturalWidth to ensure image is truly loaded and valid
         if (!img || !img.complete || img.naturalWidth === 0) {
             return;
         }
 
-        // Dimensions
         const dpr = window.devicePixelRatio || 1;
         const targetWidth = window.innerWidth * dpr;
         const targetHeight = window.innerHeight * dpr;
@@ -91,7 +97,6 @@ export default function OnirismaScroll() {
             canvas.height = targetHeight;
         }
 
-        // Always reset transform after potential resize
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
         const canvasWidth = window.innerWidth;
@@ -102,13 +107,11 @@ export default function OnirismaScroll() {
         let drawWidth, drawHeight, offsetX, offsetY;
 
         if (canvasRatio > imgRatio) {
-            // "Contain" logic: Constrain by HEIGHT if screen is wider
             drawHeight = canvasHeight;
             drawWidth = drawHeight * imgRatio;
             offsetY = 0;
             offsetX = (canvasWidth - drawWidth) / 2;
         } else {
-            // "Contain" logic: Constrain by WIDTH if screen is taller
             drawWidth = canvasWidth;
             drawHeight = drawWidth / imgRatio;
             offsetX = 0;
@@ -116,11 +119,8 @@ export default function OnirismaScroll() {
         }
 
         ctx.clearRect(0, 0, canvasWidth, canvasHeight);
-
-        // Updated to Black Background
         ctx.fillStyle = "#000000";
         ctx.fillRect(0, 0, canvasWidth, canvasHeight);
-
         ctx.drawImage(img, offsetX, offsetY, drawWidth, drawHeight);
     };
 
@@ -154,12 +154,26 @@ export default function OnirismaScroll() {
     const isLoading = loadedCount < totalFrames;
 
     return (
-        <div ref={containerRef} className="relative bg-black">
+        <div ref={containerRef} className="relative bg-black scroll-snap-start">
+            {/* 
+                7 Custom Snap Points (Virtual Pages):
+                Now using full screen height sections to ensure the browser 
+                recognizes each page transition clearly.
+            */}
+            <div className="absolute top-0 w-full h-[600vh] pointer-events-none flex flex-col">
+                <div className="h-screen w-full snap-start snap-always" /> {/* Pagina 1: Inicio */}
+                <div className="h-screen w-full snap-start snap-always" /> {/* Pagina 2: Frame 49 */}
+                <div className="h-screen w-full snap-start snap-always" /> {/* Pagina 3: Frame 75 */}
+                <div className="h-screen w-full snap-start snap-always" /> {/* Pagina 4: Frame 96 */}
+                <div className="h-screen w-full snap-start snap-always" /> {/* Pagina 5: Frame 118 */}
+                <div className="h-screen w-full snap-start snap-always" /> {/* Pagina 6: Gallery */}
+            </div>
+
             {/* 1. Sticky Image Sequence Section */}
-            <div className="h-[430vh]">
+            <div className="h-[600vh] relative pointer-events-none">
                 <div className="sticky top-0 h-screen w-full flex items-center justify-center overflow-hidden">
                     {isLoading && (
-                        <div className="absolute inset-0 flex items-center justify-center z-50 bg-black">
+                        <div className="absolute inset-0 flex items-center justify-center z-50 bg-black pointer-events-auto">
                             <div className="text-white/50 font-mono text-sm tracking-widest animate-pulse">
                                 LOADING SEQUENCE {Math.round((loadedCount / totalFrames) * 100)}%
                             </div>
@@ -173,7 +187,7 @@ export default function OnirismaScroll() {
                 </div>
             </div>
 
-            {/* 2. Gallery Section - Slides over naturally in document flow */}
+            {/* 2. Gallery Section - Slides over the video on the last page */}
             <motion.div
                 style={{
                     opacity: galleryOpacity,
